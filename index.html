@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Access — Sample Auth</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+<script src="https://cdnjs.cloudflare.com/ajax/libs/supabase/2.38.0/supabase.min.js"></script>
+<style>
+  :root{
+    --bg:#F2F3F7;
+    --bg-2:#E8EAF0;
+    --surface:#FFFFFF;
+    --surface-2:#F4F5F9;
+    --border:#E1E3EA;
+    --accent:#B8863E;
+    --accent-dim:#D9BD8B;
+    --accent-soft:rgba(184,134,62,0.12);
+    --text:#1A1F29;
+    --text-muted:#6B7180;
+    --text-faint:#9CA1AE;
+    --success:#1F8F6B;
+    --error:#C8453A;
+    --radius:16px;
+    --font-display:'Space Grotesk', sans-serif;
+    --font-body:'Inter', sans-serif;
+    --font-mono:'JetBrains Mono', monospace;
+  }
+  *{ box-sizing:border-box; }
+  html,body{ height:100%; }
+  body{
+    margin:0;
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:32px 16px;
+    background:
+      radial-gradient(circle at 1px 1px, rgba(17,20,27,0.05) 1px, transparent 0) 0 0/22px 22px,
+      radial-gradient(ellipse at top, #FFFFFF 0%, var(--bg) 55%, var(--bg-2) 100%);
+    font-family:var(--font-body);
+    color:var(--text);
+  }
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:0.001ms !important; transition-duration:0.001ms !important; }
+  }
+
+  .wrap{ width:100%; max-width:440px; }
+
+  .eyebrow{
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:0.18em;
+    text-transform:uppercase;
+    color:var(--accent);
+    margin:0 0 10px 2px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .eyebrow::before{
+    content:'';
+    width:6px; height:6px;
+    border-radius:50%;
+    background:var(--accent);
+    box-shadow:0 0 0 3px var(--accent-soft);
+  }
+
+  .setup-banner{
+    border:1px solid var(--accent-dim);
+    background:var(--accent-soft);
+    border-radius:12px;
+    padding:14px 16px;
+    font-family:var(--font-mono);
+    font-size:12px;
+    line-height:1.6;
+    color:#8A632A;
+    margin-bottom:18px;
+  }
+  .setup-banner b{ color:var(--accent); }
+  .setup-banner code{
+    background:rgba(17,20,27,0.06);
+    padding:1px 5px;
+    border-radius:4px;
+  }
+
+  .card{
+    position:relative;
+    background:var(--surface);
+    border:1px solid var(--border);
+    border-radius:var(--radius);
+    box-shadow:0 24px 48px -20px rgba(17,20,27,0.14), 0 1px 0 rgba(255,255,255,0.6) inset;
+    overflow:hidden;
+    animation:rise .5s ease both;
+  }
+  @keyframes rise{ from{ opacity:0; transform:translateY(10px); } to{ opacity:1; transform:translateY(0); } }
+
+  .card-header{ padding:28px 28px 20px; }
+  .card-title{
+    font-family:var(--font-display);
+    font-weight:600;
+    font-size:24px;
+    margin:0 0 6px;
+    letter-spacing:-0.01em;
+  }
+  .card-sub{
+    margin:0;
+    font-size:13.5px;
+    color:var(--text-muted);
+  }
+
+  /* ticket-style perforated divider */
+  .perf{
+    position:relative;
+    height:1px;
+    background-image:repeating-linear-gradient(to right, var(--border) 0 6px, transparent 6px 12px);
+    margin:4px 0 0;
+  }
+  .perf::before, .perf::after{
+    content:'';
+    position:absolute;
+    top:-9px;
+    width:18px; height:18px;
+    border-radius:50%;
+    background:var(--bg-2);
+    box-shadow:0 0 0 1px var(--border) inset;
+  }
+  .perf::before{ left:-9px; }
+  .perf::after{ right:-9px; }
+
+  .tabs{
+    display:flex;
+    margin:20px 28px 0;
+    background:var(--surface-2);
+    border:1px solid var(--border);
+    border-radius:10px;
+    padding:3px;
+    gap:3px;
+  }
+  .tab-btn{
+    flex:1;
+    border:none;
+    background:transparent;
+    color:var(--text-muted);
+    font-family:var(--font-body);
+    font-weight:600;
+    font-size:13px;
+    padding:9px 0;
+    border-radius:8px;
+    cursor:pointer;
+    transition:background .15s, color .15s;
+  }
+  .tab-btn.active{ background:var(--accent); color:#1A1308; }
+  .tab-btn:not(.active):hover{ color:var(--text); }
+
+  form{ padding:22px 28px 28px; display:none; flex-direction:column; gap:14px; }
+  form.active{ display:flex; }
+
+  .field{ display:flex; flex-direction:column; gap:6px; }
+  .field label{
+    font-family:var(--font-mono);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    color:var(--text-faint);
+  }
+  .field input{
+    background:var(--surface-2);
+    border:1px solid var(--border);
+    border-radius:9px;
+    padding:11px 12px;
+    color:var(--text);
+    font-family:var(--font-body);
+    font-size:14.5px;
+    outline:none;
+    transition:border-color .15s, box-shadow .15s;
+  }
+  .field input::placeholder{ color:var(--text-faint); }
+  .field input:focus{
+    border-color:var(--accent);
+    box-shadow:0 0 0 3px var(--accent-soft);
+  }
+  .field input:focus-visible{ outline:2px solid var(--accent); outline-offset:1px; }
+
+  .btn{
+    margin-top:4px;
+    border:none;
+    border-radius:10px;
+    background:var(--accent);
+    color:#1A1308;
+    font-family:var(--font-body);
+    font-weight:600;
+    font-size:14.5px;
+    padding:12px 0;
+    cursor:pointer;
+    transition:filter .15s, transform .1s;
+  }
+  .btn:hover{ filter:brightness(1.08); }
+  .btn:active{ transform:scale(0.99); }
+  .btn:disabled{ opacity:0.55; cursor:not-allowed; filter:none; }
+  .btn.ghost{
+    background:transparent;
+    border:1px solid var(--border);
+    color:var(--text);
+  }
+  .btn.ghost:hover{ border-color:var(--accent); }
+  .btn.link{
+    background:none;
+    border:none;
+    color:var(--accent);
+    font-size:13px;
+    padding:4px 0;
+    text-align:left;
+    text-decoration:underline;
+    text-underline-offset:2px;
+  }
+
+  .msg{
+    font-size:13px;
+    border-radius:9px;
+    padding:10px 12px;
+    display:none;
+    font-family:var(--font-body);
+  }
+  .msg.show{ display:block; }
+  .msg.error{ background:rgba(200,69,58,0.08); border:1px solid rgba(200,69,58,0.3); color:#A23A30; }
+  .msg.success{ background:rgba(31,143,107,0.08); border:1px solid rgba(31,143,107,0.3); color:#187A5C; }
+
+  /* check-email screen */
+  .resend-line{ font-size:12.5px; color:var(--text-muted); line-height:1.5; margin:-4px 0 0; }
+  .resend-line b{ color:var(--text); font-weight:600; }
+  .email-pill{
+    font-family:var(--font-mono);
+    font-size:12.5px;
+    background:var(--surface-2);
+    border:1px solid var(--border);
+    border-radius:8px;
+    padding:8px 12px;
+    color:var(--text);
+    word-break:break-all;
+  }
+
+  /* welcome view */
+  .welcome-view{
+    padding:56px 28px 44px;
+    text-align:center;
+    display:none;
+    flex-direction:column;
+    align-items:center;
+    gap:18px;
+  }
+  .welcome-view.active{ display:flex; }
+  .welcome-mark{
+    width:54px; height:54px;
+    border-radius:50%;
+    background:var(--accent-soft);
+    border:1px solid var(--accent-dim);
+    display:flex; align-items:center; justify-content:center;
+    font-family:var(--font-display);
+    font-weight:700;
+    color:var(--accent);
+    font-size:18px;
+  }
+  .welcome-title{
+    font-family:var(--font-display);
+    font-size:26px;
+    font-weight:600;
+    margin:0;
+    letter-spacing:-0.01em;
+  }
+  .welcome-sub{ margin:0; color:var(--text-muted); font-size:13.5px; max-width:280px; }
+  .welcome-actions{ display:flex; flex-direction:column; gap:10px; width:100%; margin-top:10px; }
+
+  /* profile view */
+  .profile-view{ padding:28px; display:none; flex-direction:column; gap:18px; }
+  .profile-view.active{ display:flex; }
+  .profile-top{ display:flex; align-items:center; gap:14px; }
+  .avatar{
+    width:52px; height:52px; border-radius:50%;
+    background:linear-gradient(155deg, var(--accent), #8A6B3A);
+    color:#1A1308;
+    font-family:var(--font-display);
+    font-weight:700;
+    font-size:17px;
+    display:flex; align-items:center; justify-content:center;
+    flex-shrink:0;
+  }
+  .profile-top h2{ margin:0; font-family:var(--font-display); font-size:18px; font-weight:600; }
+  .profile-top span{ font-size:12.5px; color:var(--text-muted); font-family:var(--font-mono); }
+  .detail-list{ border-top:1px solid var(--border); }
+  .detail-row{
+    display:flex; justify-content:space-between; gap:12px;
+    padding:13px 0;
+    border-bottom:1px solid var(--border);
+  }
+  .detail-row .k{
+    font-family:var(--font-mono);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    color:var(--text-faint);
+  }
+  .detail-row .v{ font-size:13.5px; text-align:right; word-break:break-word; }
+  .profile-actions{ display:flex; gap:10px; }
+  .profile-actions .btn{ flex:1; margin-top:0; }
+
+  .foot-link{
+    text-align:center;
+    margin-top:16px;
+    font-size:12.5px;
+    color:var(--text-faint);
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <p class="eyebrow">Secure Access · Sample</p>
+
+  <div id="setupBanner" class="setup-banner" style="display:none;">
+    <b>Setup needed.</b> Open this file and replace <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code>
+    near the top of the script with your own Supabase project's values, then run the SQL from the chat reply.
+    Also add this page's URL under Authentication → URL Configuration → Redirect URLs, so the confirmation
+    link can bring people back here.
+  </div>
+
+  <div class="card">
+
+    <!-- AUTH CARD: login / sign up -->
+    <div id="authCard">
+      <div class="card-header">
+        <h1 class="card-title" id="cardTitle">Welcome back</h1>
+        <p class="card-sub" id="cardSub">Log in with your username and password.</p>
+      </div>
+      <div class="perf"></div>
+
+      <div class="tabs">
+        <button type="button" class="tab-btn active" data-tab="login">Log in</button>
+        <button type="button" class="tab-btn" data-tab="signup">Create account</button>
+      </div>
+
+      <!-- LOGIN FORM -->
+      <form id="loginForm" class="active">
+        <div class="msg error" id="loginError"></div>
+        <div class="field">
+          <label for="loginUsername">Username</label>
+          <input id="loginUsername" name="username" type="text" autocomplete="username" placeholder="e.g. anika92" required />
+        </div>
+        <div class="field">
+          <label for="loginPassword">Password</label>
+          <input id="loginPassword" name="password" type="password" autocomplete="current-password" placeholder="••••••••" required />
+        </div>
+        <button type="submit" class="btn" id="loginBtn">Log in</button>
+      </form>
+
+      <!-- SIGN UP FORM -->
+      <form id="signupForm">
+        <div class="msg error" id="signupError"></div>
+        <div class="field">
+          <label for="suFullName">Full name</label>
+          <input id="suFullName" name="fullName" type="text" autocomplete="name" placeholder="Anika Rao" required />
+        </div>
+        <div class="field">
+          <label for="suUsername">Username</label>
+          <input id="suUsername" name="username" type="text" autocomplete="username" placeholder="anika92" required />
+        </div>
+        <div class="field">
+          <label for="suEmail">Email</label>
+          <input id="suEmail" name="email" type="email" autocomplete="email" placeholder="anika@example.com" required />
+        </div>
+        <div class="field">
+          <label for="suPassword">Password</label>
+          <input id="suPassword" name="password" type="password" autocomplete="new-password" placeholder="At least 6 characters" minlength="6" required />
+        </div>
+        <button type="submit" class="btn" id="signupBtn">Create account</button>
+      </form>
+    </div>
+
+    <!-- CHECK EMAIL CARD -->
+    <div id="checkEmailCard" class="welcome-view">
+      <div class="welcome-mark">✉</div>
+      <h2 class="welcome-title">Check your email</h2>
+      <p class="welcome-sub">We sent a confirmation link to:</p>
+      <p class="email-pill" id="checkEmailAddress">—</p>
+      <p class="welcome-sub">Click the link to finish creating your account — this page will sign you in automatically once you do.</p>
+      <div class="msg error" id="checkEmailError"></div>
+      <div class="msg success" id="checkEmailSuccess"></div>
+      <div class="welcome-actions">
+        <button type="button" class="btn ghost" id="resendBtn">Resend email</button>
+        <button type="button" class="btn ghost" id="checkEmailBackBtn">Back</button>
+      </div>
+    </div>
+
+    <!-- WELCOME (blank) VIEW -->
+    <div id="welcomeView" class="welcome-view">
+      <div class="welcome-mark" id="welcomeInitial">·</div>
+      <h2 class="welcome-title" id="welcomeTitle">Welcome!</h2>
+      <p class="welcome-sub">You're signed in. There's nothing else on this page — head to your profile to see your details.</p>
+      <div class="welcome-actions">
+        <button class="btn" id="goProfileBtn">Go to profile</button>
+        <button class="btn ghost" id="logoutFromWelcomeBtn">Log out</button>
+      </div>
+    </div>
+
+    <!-- PROFILE VIEW -->
+    <div id="profileView" class="profile-view">
+      <div class="profile-top">
+        <div class="avatar" id="profileAvatar">·</div>
+        <div>
+          <h2 id="profileName">—</h2>
+          <span id="profileUsername">@—</span>
+        </div>
+      </div>
+      <div class="detail-list">
+        <div class="detail-row"><span class="k">Full name</span><span class="v" id="dFullName">—</span></div>
+        <div class="detail-row"><span class="k">Username</span><span class="v" id="dUsername">—</span></div>
+        <div class="detail-row"><span class="k">Email</span><span class="v" id="dEmail">—</span></div>
+        <div class="detail-row"><span class="k">Member since</span><span class="v" id="dCreated">—</span></div>
+      </div>
+      <div class="profile-actions">
+        <button class="btn ghost" id="backToWelcomeBtn">Back</button>
+        <button class="btn" id="logoutFromProfileBtn">Log out</button>
+      </div>
+    </div>
+
+  </div>
+
+  <p class="foot-link">Sample app · data stored in your own Supabase project</p>
+</div>
+
+<script>
+/* =========================================================
+   1) CONFIG — put your own Supabase project values here
+   ========================================================= */
+const SUPABASE_URL = "https://gfnoebpjecajhkzejuci.supabase.co";
+const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imdmbm9lYnBqZWNhamhremVqdWNpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE5OTI1NzMsImV4cCI6MjA5NzU2ODU3M30.UO12NjvRveBsiciYFj65Mj5hMy0CcvWM272fs1n2kpE";
+
+/* =========================================================
+   2) Supabase client — session is kept in memory only
+      (no localStorage, so it won't persist across a full
+      page reload — that's expected for this sandboxed demo)
+   ========================================================= */
+const memoryStorage = (() => {
+  const store = {};
+  return {
+    getItem: (k) => (k in store ? store[k] : null),
+    setItem: (k, v) => { store[k] = v; },
+    removeItem: (k) => { delete store[k]; },
+  };
+})();
+
+const CONFIGURED = SUPABASE_URL.startsWith("http") && SUPABASE_ANON_KEY.length > 20;
+let sb = null;
+if (CONFIGURED) {
+  sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { storage: memoryStorage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
+  });
+} else {
+  document.getElementById("setupBanner").style.display = "block";
+}
+
+/* =========================================================
+   2b) Central "user is signed in" handler — fires after a
+       normal login AND after the email confirmation link
+       redirects back here with a fresh session.
+   ========================================================= */
+async function ensureProfile(user) {
+  const { data: existing, error: fetchErr } = await sb.from("profiles").select("*").eq("id", user.id).maybeSingle();
+  if (fetchErr) throw fetchErr;
+  if (existing) return existing;
+
+  const meta = user.user_metadata || {};
+  const { data: created, error: insertErr } = await sb
+    .from("profiles")
+    .insert({
+      id: user.id,
+      full_name: meta.full_name || "New user",
+      username: meta.username || user.id.slice(0, 8),
+      email: user.email,
+    })
+    .select()
+    .single();
+  if (insertErr) throw insertErr;
+  return created;
+}
+
+if (CONFIGURED) {
+  sb.auth.onAuthStateChange(async (event, session) => {
+    if (event === "SIGNED_IN" && session?.user) {
+      try {
+        currentProfile = await ensureProfile(session.user);
+        pendingSignupEmail = null;
+        renderWelcome();
+        showCard("welcome");
+      } catch (err) {
+        console.error("Couldn't load profile:", err);
+      }
+    }
+    if (event === "SIGNED_OUT") {
+      currentProfile = null;
+    }
+  });
+}
+
+/* =========================================================
+   3) Small helpers
+   ========================================================= */
+const $ = (id) => document.getElementById(id);
+let pendingSignupEmail = null; // email address shown on the "check your email" screen
+let currentProfile = null;
+
+function showMsg(el, text, type) {
+  el.textContent = text;
+  el.className = "msg show " + type;
+}
+function hideMsg(el) {
+  el.className = "msg";
+}
+function setBusy(btn, busy, label) {
+  btn.disabled = busy;
+  btn.dataset.label = btn.dataset.label || btn.textContent;
+  btn.textContent = busy ? (label || "Working…") : btn.dataset.label;
+}
+function initials(name) {
+  return (name || "")
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase() || "")
+    .join("") || "·";
+}
+function formatDate(iso) {
+  if (!iso) return "—";
+  return new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+}
+
+function showCard(which) {
+  $("authCard").style.display = which === "auth" ? "block" : "none";
+  $("checkEmailCard").classList.toggle("active", which === "checkEmail");
+  $("welcomeView").classList.toggle("active", which === "welcome");
+  $("profileView").classList.toggle("active", which === "profile");
+}
+
+/* =========================================================
+   4) Tabs
+   ========================================================= */
+document.querySelectorAll(".tab-btn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+    btn.classList.add("active");
+    const tab = btn.dataset.tab;
+    $("loginForm").classList.toggle("active", tab === "login");
+    $("signupForm").classList.toggle("active", tab === "signup");
+    $("cardTitle").textContent = tab === "login" ? "Welcome back" : "Create your account";
+    $("cardSub").textContent = tab === "login"
+      ? "Log in with your username and password."
+      : "We'll email you a link to verify it's you.";
+    hideMsg($("loginError"));
+    hideMsg($("signupError"));
+  });
+});
+
+/* =========================================================
+   5) Sign up → sends a confirmation link
+   ========================================================= */
+$("signupForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!CONFIGURED) return;
+  const errEl = $("signupError");
+  hideMsg(errEl);
+
+  const fullName = $("suFullName").value.trim();
+  const username = $("suUsername").value.trim().toLowerCase();
+  const email = $("suEmail").value.trim();
+  const password = $("suPassword").value;
+
+  if (!/^[a-z0-9_.]{3,20}$/.test(username)) {
+    showMsg(errEl, "Username should be 3–20 characters: letters, numbers, dots or underscores.", "error");
+    return;
+  }
+
+  const btn = $("signupBtn");
+  setBusy(btn, true, "Checking username…");
+  try {
+    // make sure the username isn't already taken
+    const { data: existingEmail, error: lookupErr } = await sb.rpc("get_email_for_username", { uname: username });
+    if (lookupErr) throw lookupErr;
+    if (existingEmail) {
+      showMsg(errEl, "That username is already taken. Try another one.", "error");
+      return;
+    }
+
+    setBusy(btn, true, "Sending confirmation email…");
+    // full_name and username travel with the user as metadata, so they
+    // survive even though the confirmation link reloads this page fresh.
+    const { data, error } = await sb.auth.signUp({
+      email,
+      password,
+      options: {
+        emailRedirectTo: window.location.href,
+        data: { full_name: fullName, username: username },
+      },
+    });
+    if (error) throw error;
+    if (data?.user && data.user.identities && data.user.identities.length === 0) {
+      showMsg(errEl, "An account with this email already exists. Try logging in instead.", "error");
+      return;
+    }
+
+    pendingSignupEmail = email;
+    $("checkEmailAddress").textContent = email;
+    hideMsg($("checkEmailError"));
+    hideMsg($("checkEmailSuccess"));
+    showCard("checkEmail");
+  } catch (err) {
+    showMsg(errEl, err.message || "Something went wrong. Please try again.", "error");
+  } finally {
+    setBusy(btn, false);
+  }
+});
+
+$("checkEmailBackBtn").addEventListener("click", () => {
+  showCard("auth");
+  document.querySelector('[data-tab="signup"]').click();
+});
+
+$("resendBtn").addEventListener("click", async () => {
+  if (!pendingSignupEmail) return;
+  const successEl = $("checkEmailSuccess");
+  const errEl = $("checkEmailError");
+  hideMsg(errEl); hideMsg(successEl);
+  try {
+    const { error } = await sb.auth.resend({
+      type: "signup",
+      email: pendingSignupEmail,
+      options: { emailRedirectTo: window.location.href },
+    });
+    if (error) throw error;
+    showMsg(successEl, "We sent a new confirmation email.", "success");
+  } catch (err) {
+    showMsg(errEl, err.message || "Couldn't resend the email.", "error");
+  }
+});
+
+/* =========================================================
+   8) Log in with username + password
+   ========================================================= */
+$("loginForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!CONFIGURED) return;
+  const errEl = $("loginError");
+  hideMsg(errEl);
+
+  const username = $("loginUsername").value.trim().toLowerCase();
+  const password = $("loginPassword").value;
+  const btn = $("loginBtn");
+  setBusy(btn, true, "Logging in…");
+
+  try {
+    const { data: email, error: lookupErr } = await sb.rpc("get_email_for_username", { uname: username });
+    if (lookupErr) throw lookupErr;
+    if (!email) {
+      showMsg(errEl, "No account found for that username.", "error");
+      return;
+    }
+
+    const { error } = await sb.auth.signInWithPassword({ email, password });
+    if (error) throw error;
+    // onAuthStateChange (above) picks up the SIGNED_IN event and shows the welcome screen
+  } catch (err) {
+    showMsg(errEl, "Incorrect username or password.", "error");
+  } finally {
+    setBusy(btn, false);
+  }
+});
+
+/* =========================================================
+   9) Welcome + profile rendering
+   ========================================================= */
+function renderWelcome() {
+  if (!currentProfile) return;
+  $("welcomeInitial").textContent = initials(currentProfile.full_name);
+  $("welcomeTitle").textContent = `Welcome, ${currentProfile.full_name}!`;
+}
+function renderProfile() {
+  if (!currentProfile) return;
+  $("profileAvatar").textContent = initials(currentProfile.full_name);
+  $("profileName").textContent = currentProfile.full_name;
+  $("profileUsername").textContent = "@" + currentProfile.username;
+  $("dFullName").textContent = currentProfile.full_name;
+  $("dUsername").textContent = currentProfile.username;
+  $("dEmail").textContent = currentProfile.email;
+  $("dCreated").textContent = formatDate(currentProfile.created_at);
+}
+
+$("goProfileBtn").addEventListener("click", () => { renderProfile(); showCard("profile"); });
+$("backToWelcomeBtn").addEventListener("click", () => showCard("welcome"));
+
+async function logout() {
+  if (sb) await sb.auth.signOut();
+  currentProfile = null;
+  pendingSignupEmail = null;
+  $("loginForm").reset();
+  $("signupForm").reset();
+  showCard("auth");
+}
+$("logoutFromWelcomeBtn").addEventListener("click", logout);
+$("logoutFromProfileBtn").addEventListener("click", logout);
+</script>
+</body>
+</html>
